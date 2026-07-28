@@ -55,6 +55,13 @@ DEFAULT_PARITY = os.environ.get("MINICOM_MCP_PARITY", "N")
 DEFAULT_STOPBITS = os.environ.get("MINICOM_MCP_STOPBITS", "1")
 DEFAULT_CONFIG_NAME = os.environ.get("MINICOM_MCP_CONFIG_NAME", "scr1mcp")
 
+# minicom is a curses app and localises its UI: on a ru_RU host the upload
+# dialog reads "Выберите ... файлов для отправки" instead of "Select ... files
+# to send", so every English expect() pattern below silently times out. Force a
+# C locale for the child so the UI text is stable and matchable. Same reason the
+# Vivado fork forces LC_ALL=C. Set MINICOM_MCP_LC_ALL="" to opt out.
+DEFAULT_LC_ALL = os.environ.get("MINICOM_MCP_LC_ALL", "C")
+
 CTRL_A = "\x01"
 BOOTLOADER_MENU_RE = r"1:\s*xmodem load @addr"
 XMODEM_READY_RE = r"C{3,}"
@@ -151,11 +158,17 @@ class MinicomSession:
         try:
             self._write_config()
             # -w: wrap long lines instead of truncating (easier to match output)
+            child_env = dict(os.environ)
+            if DEFAULT_LC_ALL:
+                child_env["LC_ALL"] = DEFAULT_LC_ALL
+                child_env["LANG"] = DEFAULT_LC_ALL
+                child_env["LANGUAGE"] = ""
             self.child = pexpect.spawn(
                 f"minicom -w {self.config_name}",
                 encoding="utf-8",
                 timeout=self.timeout,
                 echo=False,
+                env=child_env,
             )
             # Let minicom finish drawing its opening banner, then drop it -
             # we don't need it and it can otherwise pollute the first expect().
@@ -165,7 +178,18 @@ class MinicomSession:
             # minicom prints a lockfile/open error to the terminal and then just
             # sits there (or exits) rather than raising - pexpect.spawn() alone
             # can't tell us the device didn't actually open, so check the banner.
-            failure_markers = ("Lockfile", "Cannot open", "Device or resource busy", "No such device")
+            # NB: a bare "Lockfile" match is WRONG - minicom prints
+            # "Lockfile is stale. Overriding it.." and then opens the port
+            # perfectly well, so that message is a success path, not a failure.
+            # Match only the messages that mean the port really did not open.
+            failure_markers = (
+                "is locked",              # "Device /dev/ttyUSB1 is locked."
+                "Cannot open",
+                "Device or resource busy",
+                "No such device",
+                "No such file or directory",
+                "Permission denied",
+            )
             if any(marker in banner for marker in failure_markers):
                 self.is_running = False
                 try:
@@ -373,43 +397,59 @@ class MinicomSession:
                 elapsed = (time.time() - start_time) * 1000
                 return TransferResult(False, None, "Upload menu did not appear after Ctrl-A S", elapsed)
 
-            # Protocol list order is fixed: zmodem, ymodem, xmodem, kermit, ascii.
-            self.child.send("\x1b[B\x1b[B")  # Down, Down -> xmodem
-            time.sleep(0.1)
+            # Select the protocol by its initial letter instead of arrow keys:
+            # minicom's menu accepts the first letter, which is unambiguous here
+            # (z/y/x/k/a all differ) and does not depend on the list order or on
+            # how the terminal encodes Down (VT102 sends \x1bOB in application
+            # cursor mode, so the old "\x1b[B" could be swallowed silently).
+            time.sleep(0.3)          # let the menu finish drawing before typing
+            self.child.send("x")     # -> xmodem
+            time.sleep(0.2)
             self.child.send("\r")
 
             try:
-                self.child.expect(r"Directory|file to send|mask", timeout=10)
+                self.child.expect(r"Directory|file to send|mask|Escape to exit", timeout=10)
             except (pexpect.TIMEOUT, pexpect.EOF):
                 elapsed = (time.time() - start_time) * 1000
                 return TransferResult(False, None, "File selector did not appear after choosing xmodem", elapsed)
 
+            # The selector opens on a DIRECTORY LISTING: characters typed there
+            # jump around the list, they do not enter a path (minicom then says
+            # "no such file!"). Press Enter with nothing tagged to bring up the
+            # "No file selected - enter filename:" prompt, and type the path there.
+            self.child.send("\r")
+            try:
+                self.child.expect(r"enter filename", timeout=5)
+            except (pexpect.TIMEOUT, pexpect.EOF):
+                pass  # some builds accept the path straight away
+            time.sleep(0.2)
             self.child.send(file_path)
+            time.sleep(0.2)
             self.child.send("\r")
 
             started = False
             try:
-                self.child.expect(r"Sending .*blocks|xmodem upload|Bytes Sent", timeout=8)
+                self.child.expect(r"blocks|Bytes Sent|xmodem upload|Transfer complete|READY:", timeout=8)
                 started = True
             except (pexpect.TIMEOUT, pexpect.EOF):
                 # Some minicom builds need a second Enter to confirm the typed path.
                 self.child.send("\r")
                 try:
-                    self.child.expect(r"Sending .*blocks|xmodem upload|Bytes Sent", timeout=10)
+                    self.child.expect(r"blocks|Bytes Sent|xmodem upload|Transfer complete|READY:", timeout=10)
                     started = True
                 except (pexpect.TIMEOUT, pexpect.EOF):
                     started = False
 
-            if not started:
-                elapsed = (time.time() - start_time) * 1000
-                return TransferResult(
-                    False, None,
-                    "xmodem transfer did not start (file selector may be stuck; "
-                    "try send_keys/wait_for to drive it manually).",
-                    elapsed,
-                )
-
+            # NB: do NOT bail out here. minicom draws the sx progress box with
+            # curses positioning codes interleaved into the text, so the
+            # "Sending ..., N blocks" banner is easy to miss even when the
+            # transfer is running fine (observed: upload reported as failed
+            # while the binary actually landed and ran). The authoritative
+            # signal is the bootloader's own success line, waited for below.
             log = self.child.before or ""
+            if not started:
+                log += "\n[note] transfer-start banner not matched; " \
+                       "relying on the bootloader's confirmation instead.\n"
 
             # minicom shows its own completion dialog when the local sx exits;
             # dismiss it, then wait for the bootloader's authoritative success line.

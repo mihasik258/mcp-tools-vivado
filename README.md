@@ -34,6 +34,39 @@ Fixes that live here:
   cores come back with unnamed probes and a lookup by RTL signal name finds
   nothing.
 
+## minicom_mcp: what the live board test fixed
+
+The XMODEM flow was written from the SDK guide but never exercised against real
+hardware until 2026-07-28. Driving it end-to-end (VIO reset -> bootloader menu ->
+XMODEM -> run) surfaced five bugs, all fixed in `minicom_session.py`:
+
+- **Locale.** `pexpect.spawn` inherited the host `LANG`, so on a `ru_RU` machine
+  minicom drew its curses UI in Russian and every English `expect()` pattern
+  timed out. The child env now forces `LC_ALL`/`LANG=C` (`MINICOM_MCP_LC_ALL`,
+  set empty to opt out) — the same class of bug as the Vivado `LC_ALL=C` fix above.
+- **False "port busy".** A bare `"Lockfile"` failure marker also matched
+  minicom's benign `"Lockfile is stale. Overriding it.."`, killing the session on
+  a success path. Narrowed to markers that really mean the port did not open.
+- **Protocol menu navigation.** Selecting xmodem with two Down arrows is
+  unreliable (VT102 may send `\x1bOB` in application cursor mode). Now types the
+  initial letter `x`, which is unambiguous and order-independent.
+- **File path entry.** minicom's selector opens on a *directory listing*, where
+  typed characters jump around the list rather than entering a path — it answers
+  `no such file!`. The path must be typed into the `No file selected - enter
+  filename:` prompt that appears after pressing Enter with nothing tagged.
+- **False failure report.** A completed transfer was still reported as failed,
+  because the `Sending ..., N blocks` banner is interleaved with curses
+  positioning codes and often does not match. Start detection is no longer fatal;
+  the bootloader's own `Xmodem successfully received N bytes` line is the
+  authoritative signal.
+
+Verified by loading `scr1-sdk/images/nexys4ddr/scr1/dhry21-o2.bin` to `0xf0000000`
+and running it at `0xf0000200` with no physical button press — the board returned
+a complete, correct Dhrystone report.
+
+Note that `pkill minicom` leaves `/run/lock/LCK..ttyUSB1` behind, and the
+bootloader's XMODEM receiver times out, so arm it and send promptly.
+
 ## Layout note
 
 These package directories are the working copies used by the live MCP client
