@@ -1,0 +1,37 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "scr1-minicom-mcp"
+version = "0.1.0"
+description = "MCP server that drives minicom over UART to flash SCR1-SDK binaries via XMODEM"
+readme = "README.md"
+license = {text = "MIT"}
+requires-python = ">=3.10"
+authors = [
+    {name = "Created with Claude", email = "noreply@anthropic.com"}
+]
+keywords = ["mcp", "minicom", "xmodem", "uart", "scr1", "risc-v", "claude", "ai"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Software Development :: Embedded Systems",
+]
+dependencies = [
+    "mcp>=1.0.0",
+    "pexpect>=4.8.0",
+]
+
+[project.scripts]
+minicom-mcp = "minicom_mcp:main"
+
+# Since the repo root is the package itself, we map the package name to "."
+[tool.setuptools]
+packages = ["minicom_mcp"]
+package-dir = {"minicom_mcp" = "."}

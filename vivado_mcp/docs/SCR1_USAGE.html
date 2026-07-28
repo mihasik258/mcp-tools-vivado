@@ -1,0 +1,472 @@
+<title>SCR1 + Vivado 2019.1 — руководство по MCP-агенту</title>
+<style>
+  :root{
+    --bg:#f5f7f8; --surface:#ffffff; --surface-2:#eef2f3;
+    --ink:#14202a; --ink-2:#51606c; --ink-3:#7b8894;
+    --line:#dbe2e6; --line-2:#c8d1d6;
+    --accent:#0b8f86; --accent-2:#0a746c; --accent-soft:#d8efec;
+    --amber:#a9640a; --amber-soft:#f6e9d3;
+    --red:#bb3b3b; --red-soft:#f6dcda;
+    --green:#1f8a54;
+    --screen-bg:#0c1117; --screen-ink:#cfe7e2; --screen-dim:#6f8a86; --screen-teal:#39c9ba; --screen-amber:#e0a44a;
+    --font-mono:ui-monospace,"SF Mono","JetBrains Mono","Cascadia Code",Menlo,Consolas,monospace;
+    --font-sans:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+    --maxw:1200px; --col:820px; --radius:10px;
+  }
+  @media (prefers-color-scheme:dark){
+    :root{
+      --bg:#0d1218; --surface:#151d25; --surface-2:#1a232d;
+      --ink:#dde6ec; --ink-2:#93a1ad; --ink-3:#6d7b87;
+      --line:#26313c; --line-2:#33404c;
+      --accent:#2dd4bf; --accent-2:#5ee0d0; --accent-soft:#123433;
+      --amber:#e0a44a; --amber-soft:#2c2313;
+      --red:#e8746b; --red-soft:#331b1a;
+      --green:#46c07f;
+    }
+  }
+  :root[data-theme="dark"]{
+    --bg:#0d1218; --surface:#151d25; --surface-2:#1a232d;
+    --ink:#dde6ec; --ink-2:#93a1ad; --ink-3:#6d7b87;
+    --line:#26313c; --line-2:#33404c;
+    --accent:#2dd4bf; --accent-2:#5ee0d0; --accent-soft:#123433;
+    --amber:#e0a44a; --amber-soft:#2c2313;
+    --red:#e8746b; --red-soft:#331b1a; --green:#46c07f;
+  }
+  :root[data-theme="light"]{
+    --bg:#f5f7f8; --surface:#ffffff; --surface-2:#eef2f3;
+    --ink:#14202a; --ink-2:#51606c; --ink-3:#7b8894;
+    --line:#dbe2e6; --line-2:#c8d1d6;
+    --accent:#0b8f86; --accent-2:#0a746c; --accent-soft:#d8efec;
+    --amber:#a9640a; --amber-soft:#f6e9d3;
+    --red:#bb3b3b; --red-soft:#f6dcda; --green:#1f8a54;
+  }
+
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+  body{margin:0}
+  .page{
+    background:var(--bg); color:var(--ink);
+    font-family:var(--font-sans); font-size:16px; line-height:1.65;
+    -webkit-font-smoothing:antialiased;
+    min-height:100vh; padding:0 22px 80px;
+  }
+  a{color:var(--accent); text-decoration:none}
+  a:hover{text-decoration:underline}
+  code{font-family:var(--font-mono); font-size:.86em}
+
+  /* ---- header ---- */
+  header.masthead{
+    max-width:var(--maxw); margin:0 auto; padding:52px 0 30px;
+    border-bottom:1px solid var(--line);
+  }
+  .eyebrow{
+    font-family:var(--font-mono); font-size:12px; letter-spacing:.16em;
+    text-transform:uppercase; color:var(--accent); font-weight:600;
+    display:flex; align-items:center; gap:12px;
+  }
+  .eyebrow svg{display:block; color:var(--accent)}
+  h1{
+    font-family:var(--font-mono); font-weight:600; letter-spacing:-.01em;
+    font-size:clamp(28px,4.4vw,44px); line-height:1.08; margin:16px 0 10px;
+    text-wrap:balance; color:var(--ink);
+  }
+  .lede{font-size:clamp(16px,2vw,19px); color:var(--ink-2); max-width:64ch; margin:0}
+  .chips{display:flex; flex-wrap:wrap; gap:8px; margin-top:22px}
+  .chip{
+    font-family:var(--font-mono); font-size:12px; letter-spacing:.02em;
+    padding:5px 11px; border:1px solid var(--line-2); border-radius:100px;
+    color:var(--ink-2); background:var(--surface);
+  }
+  .chip b{color:var(--accent); font-weight:600}
+
+  /* ---- layout ---- */
+  .shell{max-width:var(--maxw); margin:0 auto; display:grid; grid-template-columns:230px minmax(0,1fr); gap:56px; padding-top:40px}
+  nav.toc{position:sticky; top:24px; align-self:start; font-size:14px; max-height:calc(100vh - 48px); overflow:auto}
+  nav.toc .toclabel{font-family:var(--font-mono); font-size:11px; letter-spacing:.14em; text-transform:uppercase; color:var(--ink-3); margin-bottom:12px}
+  nav.toc ol{list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:2px}
+  nav.toc a{
+    display:flex; gap:10px; padding:6px 10px; border-radius:7px;
+    color:var(--ink-2); border-left:2px solid transparent; line-height:1.35;
+  }
+  nav.toc a .n{font-family:var(--font-mono); font-size:12px; color:var(--ink-3); min-width:18px}
+  nav.toc a:hover{background:var(--surface-2); text-decoration:none; color:var(--ink)}
+  nav.toc a.active{color:var(--accent); border-left-color:var(--accent); background:var(--accent-soft)}
+  nav.toc a.active .n{color:var(--accent)}
+
+  main{min-width:0; max-width:var(--col)}
+  section{padding:34px 0; border-top:1px solid var(--line)}
+  section:first-child{border-top:none; padding-top:8px}
+  .sec-head{display:flex; align-items:baseline; gap:14px; margin-bottom:6px}
+  .sec-num{font-family:var(--font-mono); font-size:13px; font-weight:600; color:var(--accent); padding-top:3px}
+  h2{font-family:var(--font-mono); font-weight:600; font-size:22px; letter-spacing:-.01em; margin:0; color:var(--ink); text-wrap:balance}
+  h3{font-size:16px; font-weight:650; margin:26px 0 8px; color:var(--ink)}
+  p{margin:12px 0}
+  main p, main li{color:var(--ink)}
+  .muted{color:var(--ink-2)}
+  ul,ol{padding-left:22px; margin:12px 0}
+  li{margin:6px 0}
+  strong{font-weight:650}
+
+  /* ---- terminal / code (single dark look both themes) ---- */
+  .term{
+    background:var(--screen-bg); border-radius:var(--radius); border:1px solid #212c33;
+    margin:16px 0; overflow:hidden; box-shadow:0 1px 0 rgba(0,0,0,.04);
+  }
+  .term-bar{
+    display:flex; align-items:center; gap:8px; padding:8px 13px;
+    border-bottom:1px solid #1e2830; background:#0f151b;
+  }
+  .term-bar .dot{width:9px; height:9px; border-radius:50%; background:#2c3a42}
+  .term-bar .tt{font-family:var(--font-mono); font-size:11px; color:var(--screen-dim); letter-spacing:.05em; margin-left:6px}
+  .term pre{margin:0; padding:15px 16px; overflow-x:auto; font-family:var(--font-mono); font-size:13px; line-height:1.7; color:var(--screen-ink)}
+  .term pre .c{color:var(--screen-dim)}       /* comment */
+  .term pre .p{color:var(--screen-teal)}       /* prompt / keyword */
+  .term pre .a{color:var(--screen-amber)}      /* value / warn */
+  .inlinecode{font-family:var(--font-mono); font-size:.85em; background:var(--surface-2); border:1px solid var(--line); padding:1px 6px; border-radius:5px; color:var(--ink); white-space:nowrap}
+
+  /* ---- tables ---- */
+  .tablewrap{overflow-x:auto; margin:16px 0; border:1px solid var(--line); border-radius:var(--radius)}
+  table{border-collapse:collapse; width:100%; font-size:14px}
+  th,td{text-align:left; padding:10px 14px; border-bottom:1px solid var(--line); vertical-align:top}
+  thead th{font-family:var(--font-mono); font-size:11px; letter-spacing:.08em; text-transform:uppercase; color:var(--ink-2); background:var(--surface-2); font-weight:600}
+  tbody tr:last-child td{border-bottom:none}
+  tbody tr:hover td{background:var(--surface-2)}
+  td code, th code{font-family:var(--font-mono); font-size:12.5px; color:var(--accent-2)}
+  td.k{font-family:var(--font-mono); font-size:12.5px; color:var(--accent-2); white-space:nowrap}
+
+  /* ---- callouts ---- */
+  .note{
+    background:var(--surface); border:1px solid var(--line); border-left:3px solid var(--accent);
+    border-radius:8px; padding:14px 18px; margin:18px 0; font-size:14.5px;
+  }
+  .note.warn{border-left-color:var(--amber); background:linear-gradient(0deg,var(--surface),var(--surface))}
+  .note .tag{font-family:var(--font-mono); font-size:11px; letter-spacing:.1em; text-transform:uppercase; font-weight:600; color:var(--accent); display:block; margin-bottom:4px}
+  .note.warn .tag{color:var(--amber)}
+
+  /* ---- gotcha cards ---- */
+  .gotchas{display:flex; flex-direction:column; gap:12px; margin:18px 0}
+  .gotcha{
+    display:grid; grid-template-columns:34px 1fr; gap:14px;
+    background:var(--surface); border:1px solid var(--line); border-radius:var(--radius);
+    padding:14px 16px; position:relative; overflow:hidden;
+  }
+  .gotcha::before{content:""; position:absolute; left:0; top:0; bottom:0; width:3px; background:var(--red)}
+  .gotcha .gn{font-family:var(--font-mono); font-weight:700; font-size:15px; color:var(--red); padding-left:4px}
+  .gotcha h4{margin:0 0 4px; font-size:15px; font-weight:650}
+  .gotcha p{margin:0; font-size:14px; color:var(--ink-2)}
+  .gotcha .term{margin:10px 0 2px}
+
+  /* ---- steps (workflow B) ---- */
+  .steps{counter-reset:step; display:flex; flex-direction:column; gap:2px; margin:18px 0}
+  .step{display:grid; grid-template-columns:30px 1fr; gap:16px; padding:16px 0; border-top:1px dashed var(--line)}
+  .step:first-child{border-top:none}
+  .step .sd{position:relative}
+  .step .sd::before{
+    counter-increment:step; content:counter(step);
+    font-family:var(--font-mono); font-weight:600; font-size:13px;
+    width:28px; height:28px; border-radius:7px; display:grid; place-items:center;
+    background:var(--accent-soft); color:var(--accent); border:1px solid var(--accent);
+  }
+  .step h4{margin:2px 0 6px; font-size:15.5px; font-weight:650}
+  .step p{margin:6px 0; font-size:14.5px}
+
+  footer{max-width:var(--maxw); margin:56px auto 0; padding-top:24px; border-top:1px solid var(--line); color:var(--ink-3); font-size:13px; font-family:var(--font-mono); display:flex; flex-wrap:wrap; gap:8px 20px; justify-content:space-between}
+
+  /* theme toggle */
+  .themebtn{
+    position:fixed; top:16px; right:16px; z-index:20;
+    font-family:var(--font-mono); font-size:11px; letter-spacing:.06em;
+    background:var(--surface); color:var(--ink-2); border:1px solid var(--line-2);
+    border-radius:100px; padding:7px 13px; cursor:pointer; display:flex; align-items:center; gap:7px;
+  }
+  .themebtn:hover{color:var(--accent); border-color:var(--accent)}
+  .themebtn:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
+
+  a:focus-visible, button:focus-visible{outline:2px solid var(--accent); outline-offset:2px; border-radius:4px}
+
+  @media (max-width:900px){
+    .shell{grid-template-columns:1fr; gap:0}
+    nav.toc{position:static; max-height:none; margin-bottom:8px; border:1px solid var(--line); border-radius:var(--radius); padding:14px; background:var(--surface)}
+    nav.toc ol{flex-direction:row; flex-wrap:wrap; gap:6px}
+    nav.toc a{border-left:none; border:1px solid var(--line); border-radius:100px; padding:4px 11px}
+    nav.toc a.active{border-color:var(--accent)}
+    main{max-width:none}
+  }
+</style>
+
+<button class="themebtn" id="themebtn" aria-label="Переключить тему">◐ ТЕМА</button>
+
+<div class="page">
+  <header class="masthead">
+    <div class="eyebrow">
+      <svg width="52" height="16" viewBox="0 0 104 32" fill="none" aria-hidden="true">
+        <path d="M0 24 H12 V8 H28 V24 H44 V8 H52 V24 H68 V8 H84 V24 H104" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+      </svg>
+      Внутренняя документация · MCP-агент
+    </div>
+    <h1>SCR1 + Vivado 2019.1 — руководство по&nbsp;MCP-агенту</h1>
+    <p class="lede">Форк <code>vivado_mcp</code> для проекта Syntacore SCR1 branch-predictor на Nexys&nbsp;A7-100T. Прямой доступ ИИ-ассистента к Vivado через один постоянный TCL-процесс: сборка, тайминг и захват аппаратного ILA с живой платы по JTAG.</p>
+    <div class="chips">
+      <span class="chip"><b>Vivado</b> 2019.1</span>
+      <span class="chip"><b>Ядро</b> Syntacore SCR1</span>
+      <span class="chip"><b>Плата</b> Nexys A7-100T</span>
+      <span class="chip"><b>ILA</b> JTAG · 30 МГц</span>
+      <span class="chip"><b>Локаль</b> LC_ALL=C</span>
+    </div>
+  </header>
+
+  <div class="shell">
+    <nav class="toc" aria-label="Содержание">
+      <div class="toclabel">Разделы</div>
+      <ol id="toclist">
+        <li><a href="#s0"><span class="n">00</span> Что нужно до начала</a></li>
+        <li><a href="#s1"><span class="n">01</span> Установка</a></li>
+        <li><a href="#s2"><span class="n">02</span> Конфиг MCP-клиента</a></li>
+        <li><a href="#s3"><span class="n">03</span> Инструменты SCR1</a></li>
+        <li><a href="#s4"><span class="n">04</span> Процесс&nbsp;A — предсказатель</a></li>
+        <li><a href="#s5"><span class="n">05</span> Процесс&nbsp;B — ILA / TCM</a></li>
+        <li><a href="#s6"><span class="n">06</span> Критические грабли</a></li>
+        <li><a href="#s7"><span class="n">07</span> Быстрая диагностика</a></li>
+        <li><a href="#s8"><span class="n">08</span> Пример результата</a></li>
+      </ol>
+    </nav>
+
+    <main>
+      <section id="s0">
+        <div class="sec-head"><span class="sec-num">00</span><h2>Что нужно до начала</h2></div>
+        <ul>
+          <li>Linux-хост с установленным <strong>Vivado 2019.1</strong> (путь по умолчанию <code>/home/toast/Vivado/2019.1/bin/vivado</code> — поправьте под себя).</li>
+          <li>Проект SCR1: <code>…/fpga-sdk-prj/nexys4ddr/scr1/nexys4ddr_scr1/nexys4ddr_scr1.xpr</code>.</li>
+          <li>Для ILA — плата по USB-JTAG и запущенный <code>hw_server</code> (Vivado поднимает локальный на <code>localhost:3121</code>).</li>
+          <li>Python 3.10+.</li>
+        </ul>
+        <div class="note warn">
+          <span class="tag">Зачем форк, а не upstream</span>
+          На хосте с локалью <code>ru_RU.UTF-8</code> Vivado ломает <code>clk_wiz</code> (запятая как десятичный разделитель → <code>Invalid float value '100,000'</code>). Форк принудительно запускает Vivado с <code>LC_ALL=C</code>. Это главная причина существования форка.
+        </div>
+      </section>
+
+      <section id="s1">
+        <div class="sec-head"><span class="sec-num">01</span><h2>Установка — изолированный venv</h2></div>
+        <p class="muted">Держит зависимости вне системного Python (никаких <code>--break-system-packages</code>).</p>
+        <div class="term">
+          <div class="term-bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="tt">bash</span></div>
+<pre><span class="p">python3</span> -m venv ~/.venvs/vivado-mcp
+~/.venvs/vivado-mcp/bin/<span class="p">pip</span> install mcp pexpect psutil</pre>
+        </div>
+      </section>
+
+      <section id="s2">
+        <div class="sec-head"><span class="sec-num">02</span><h2>Конфиг MCP-клиента</h2></div>
+        <p>Пример для Claude Code (<code>.mcp.json</code> в проекте или глобальный конфиг). <strong>Поправьте пути под своё окружение</strong> (Vivado, <code>.xpr</code>, каталог форка).</p>
+        <div class="term">
+          <div class="term-bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="tt">.mcp.json</span></div>
+<pre>{
+  <span class="p">"mcpServers"</span>: {
+    <span class="p">"vivado"</span>: {
+      <span class="p">"command"</span>: <span class="a">"/home/USER/.venvs/vivado-mcp/bin/python"</span>,
+      <span class="p">"args"</span>: [<span class="a">"-m"</span>, <span class="a">"vivado_mcp"</span>],
+      <span class="p">"cwd"</span>: <span class="a">"/home/USER/scr1_sber"</span>,
+      <span class="p">"env"</span>: {
+        <span class="p">"VIVADO_MCP_PATH"</span>: <span class="a">"/home/USER/Vivado/2019.1/bin/vivado"</span>,
+        <span class="p">"VIVADO_MCP_LC_ALL"</span>: <span class="a">"C"</span>,
+        <span class="p">"SCR1_XPR"</span>: <span class="a">".../nexys4ddr_scr1.xpr"</span>,
+        <span class="p">"SCR1_ILA_DIR"</span>: <span class="a">".../ila_captures"</span>,
+        <span class="p">"SCR1_ILA_LTX"</span>: <span class="a">".../impl_1/nexys4ddr_scr1.ltx"</span>
+      }
+    }
+  }
+}</pre>
+        </div>
+        <div class="note">
+          <span class="tag">Важно</span>
+          <code>cwd</code> обязан быть родителем каталога пакета <code>vivado_mcp/</code>, иначе <code>python -m vivado_mcp</code> не найдёт пакет. <code>VIVADO_MCP_LC_ALL=C</code> не убирайте.
+        </div>
+        <h3>Переменные окружения</h3>
+        <div class="tablewrap">
+          <table>
+            <thead><tr><th>Переменная</th><th>Назначение</th></tr></thead>
+            <tbody>
+              <tr><td class="k">VIVADO_MCP_PATH</td><td>путь к <code>vivado</code> (иначе — из PATH)</td></tr>
+              <tr><td class="k">VIVADO_MCP_LC_ALL</td><td>локаль Vivado (<code>C</code>; пусто = отключить фикс)</td></tr>
+              <tr><td class="k">SCR1_XPR</td><td>проект <code>.xpr</code> для <code>open_scr1_project</code></td></tr>
+              <tr><td class="k">SCR1_ILA_DIR</td><td>куда сохранять захваты (по умолчанию <code>ila_captures/</code>)</td></tr>
+              <tr><td class="k">SCR1_ILA_LTX</td><td>файл щупов <code>.ltx</code> для ILA</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="s3">
+        <div class="sec-head"><span class="sec-num">03</span><h2>Инструменты, специфичные для SCR1</h2></div>
+        <p class="muted">Добавлены форком поверх всех базовых инструментов upstream (<code>start_session</code>, <code>run_synthesis</code>, <code>run_implementation</code>, <code>generate_bitstream</code>, <code>run_tcl</code>, симуляция…).</p>
+        <div class="tablewrap">
+          <table>
+            <thead><tr><th>Инструмент</th><th>Что делает</th></tr></thead>
+            <tbody>
+              <tr><td class="k">open_scr1_project</td><td>открыть проект SCR1 (по <code>SCR1_XPR</code>)</td></tr>
+              <tr><td class="k">add_core_source</td><td>добавить <code>.sv/.svh</code> в проект (напоминает поправить <code>nexys4ddr_scr1.tcl</code> для сборки с нуля)</td></tr>
+              <tr><td class="k">bpred_report</td><td>тайминг (WNS/WHS) + утилизация + slack по путям BHT (<code>*i_bht*</code>) и критическому пути CPU-клока — сравнение версии предсказателя с базой</td></tr>
+              <tr><td class="k">capture_ila</td><td>снять <code>u_ila_0</code> с платы по JTAG в <code>.ila</code> (+<code>.csv</code>/<code>.vcd</code>) с таймштампом</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="s4">
+        <div class="sec-head"><span class="sec-num">04</span><h2>Процесс&nbsp;A — оценка изменения предсказателя</h2></div>
+        <ol>
+          <li>«Открой проект SCR1» → <code>open_scr1_project</code>.</li>
+          <li>Правка RTL предсказателя (<code>scr1/src/pipeline/…</code>). Новый файл — через <code>add_core_source</code>.</li>
+          <li>«Синтез» → <code>run_synthesis</code>; «имплементация» → <code>run_implementation</code>.</li>
+          <li>«Дай bpred_report» → тайминг BHT + критический путь, сравнить с базой.</li>
+          <li>Для платы — <code>generate_bitstream</code>, запечь загрузчик (шаг 5 процесса&nbsp;B), прошить.</li>
+        </ol>
+      </section>
+
+      <section id="s5">
+        <div class="sec-head"><span class="sec-num">05</span><h2>Процесс&nbsp;B — захват ILA трафика TCM</h2></div>
+        <p>Самый тонкий сценарий. TCM у SCR1 <strong>внутри ядра</strong> — на внешних <code>axi_*</code>-шинах его нет, нужны внутренние щупы. Проверенная последовательность:</p>
+        <div class="steps">
+          <div class="step"><div class="sd"></div><div>
+            <h4>RTL: пометить внутренние неты TCM</h4>
+            <p>В <code>scr1/src/top/scr1_top_axi.sv</code> добавить <code>(* mark_debug="true" *)</code> к сигналам роутер↔TCM: <code>tcm_dmem_req/req_ack/cmd/width/addr/wdata</code> и <code>tcm_imem_req/req_ack/addr/rdata</code>. Требует пере-синтеза (mark_debug сохраняет неты и их имена).</p>
+          </div></div>
+          <div class="step"><div class="sd"></div><div>
+            <h4>Debug-XDC: один файл, всё верно</h4>
+            <p>Скриптовый <code>constrs/nexys4ddr_scr1_debug.xdc</code>. Имена нетов — из <code>get_nets -hierarchical -filter {MARK_DEBUG}</code> после <code>open_run synth_1</code> (внешние <code>axi_*</code> сверху; <code>tcm_*</code> под <code>i_scr1/</code>). Обязательно: <code>C_DATA_DEPTH 4096</code>, <strong><code>C_ADV_TRIGGER false</code></strong> (НЕ копировать <code>C_ADV_TRIGGER true</code>/<code>ALL_PROBE_SAME_MU</code> из GUI-xdc), клок ILA <code>i_soc/clk_wiz_0/inst/clk_out1</code>, и блок <code>dbg_hub</code>:</p>
+            <div class="term"><div class="term-bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="tt">…debug.xdc — блок dbg_hub</span></div>
+<pre>set_property C_CLK_INPUT_FREQ_HZ 300000000 [get_debug_cores dbg_hub]
+set_property C_ENABLE_CLK_DIVIDER false     [get_debug_cores dbg_hub]
+set_property C_USER_SCAN_CHAIN 1            [get_debug_cores dbg_hub]
+connect_debug_port dbg_hub/clk [get_nets cpu_clk]</pre></div>
+            <p class="muted">Без блока dbg_hub ILA виден по JTAG, но снимает 0 сэмплов.</p>
+          </div></div>
+          <div class="step"><div class="sd"></div><div>
+            <h4>Гигиена констрейнтов — ровно один debug-xdc</h4>
+            <p>Старый GUI-xdc (<code>.srcs/constrs_2/new/…debug.xdc</code>) удалить: <code>remove_files</code>. Свой добавить с <code>USED_IN_SYNTHESIS false</code> / <code>USED_IN_IMPLEMENTATION true</code>. Проверка: <code>get_files -of [get_filesets constrs_1] *debug*.xdc</code> → один файл.</p>
+          </div></div>
+          <div class="step"><div class="sd"></div><div>
+            <h4>Сборка + ГЕЙТ по числу probe</h4>
+            <p><code>reset_run impl_1</code> → <code>run_implementation</code> → <code>generate_bitstream</code>. <strong>До прошивки</strong> проверить число щупов:</p>
+            <div class="term"><div class="term-bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="tt">bash</span></div>
+<pre><span class="c"># == нужное число probe (напр. 34):</span>
+grep -oE <span class="a">"probe[0-9]+"</span> impl_1/nexys4ddr_scr1.ltx | sort -u | wc -l
+<span class="c"># ~85 КБ для 34 probe; ~31 КБ = сломано (10):</span>
+ls -l impl_1/nexys4ddr_scr1.ltx</pre></div>
+          </div></div>
+          <div class="step"><div class="sd"></div><div>
+            <h4>Запечь загрузчик — точная форма</h4>
+            <div class="term"><div class="term-bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="tt">Vivado Tcl</span></div>
+<pre><span class="p">cd</span> .../fpga-sdk-prj/nexys4ddr/scr1/nexys4ddr_scr1
+<span class="p">source</span> <span class="a">"../mem_update.tcl"</span></pre></div>
+            <p>→ <code>impl_1/nexys4ddr_scr1_new.bit</code>. <strong>updatemem/программирование идут в фоне дольше, чем отвечает MCP-инструмент</strong> — не считайте шаг проваленным по быстрому пустому ответу; сверяйте <code>mtime</code> файла и <code>session_status.is_running</code>.</p>
+          </div></div>
+          <div class="step"><div class="sd"></div><div>
+            <h4>Прошить запечённый бит + <code>.ltx</code>, снять захват</h4>
+            <p>Прошить <code>_new.bit</code> + <code>.ltx</code>, <code>refresh_hw_device</code>. Проверить в железе: <code>llength [get_hw_probes -of_objects [get_hw_ilas hw_ila_1]]</code>. Живость ILA — <code>run_hw_ila -trigger_now $ila</code> (должно быть 4096 сэмплов).</p>
+          </div></div>
+        </div>
+      </section>
+
+      <section id="s6">
+        <div class="sec-head"><span class="sec-num">06</span><h2>Критические грабли — читать обязательно</h2></div>
+        <div class="gotchas">
+          <div class="gotcha"><div class="gn">1</div><div>
+            <h4>Липкие условия триггера</h4>
+            <p><code>TRIGGER_COMPARE_VALUE</code> сохраняется между армами и комбинируется по <code>AND</code> по ВСЕМ щупам. Оставшееся <code>==1</code> от прошлого теста делает условие невыполнимым, и ILA вечно висит в <code>WAITING FOR TRIGGER</code>. Перед каждым армом сбрасывайте все щупы в don't-care:</p>
+            <div class="term"><div class="term-bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="tt">Vivado Tcl</span></div>
+<pre><span class="p">foreach</span> p [get_hw_probes -of_objects $ila] {
+  <span class="p">set</span> w [get_property WIDTH $p]
+  <span class="p">catch</span> {set_property TRIGGER_COMPARE_VALUE eq${w}'h[string repeat X $w] $p}
+}
+<span class="p">set_property</span> TRIGGER_COMPARE_VALUE eq1'b1 [get_hw_probes &lt;нужный&gt; -of_objects $ila]</pre></div>
+          </div></div>
+          <div class="gotcha"><div class="gn">2</div><div>
+            <h4>Срабатывание — только по STATUS.CORE_STATUS</h4>
+            <p>Судить о триггере по <code>STATUS.CORE_STATUS</code> (<code>WAITING FOR TRIGGER</code> / <code>POST-TRIGGER CAPTURE</code> / <code>FULL</code>), а НЕ по успеху <code>upload_hw_ila_data</code>: upload всегда «успешен» и отдаёт что есть в буфере — часто устаревший до-триггерный снимок.</p>
+          </div></div>
+          <div class="gotcha"><div class="gn">3</div><div>
+            <h4>Проверка живости — на запечённом бите</h4>
+            <p><code>run_hw_ila -trigger_now</code> должен дать 4096 сэмплов. Не проверяйте условным триггером на <strong>голом</strong> (не запечённом) бите: у него ядро в сбросе, шина молчит — неотличимо от мёртвого ILA.</p>
+          </div></div>
+          <div class="gotcha"><div class="gn">4</div><div>
+            <h4>run_tcl прячет ошибки TCL</h4>
+            <p>Возвращает success, даже если строка упала. Оборачивайте каждый <code>set_property</code>/<code>get_hw_probes</code> в свой <code>catch</code> и пишите статус в файл с <code>flush</code> после каждой строки — иначе одна упавшая строка тихо гасит остаток скрипта.</p>
+          </div></div>
+          <div class="gotcha"><div class="gn">5</div><div>
+            <h4>Краш MCP-сессии откатывает проект</h4>
+            <p>Правки филсетов/констрейнтов держатся в памяти и не сохранены в <code>.xpr</code>; после падения/рестарта сессии проект возвращается к последнему сохранённому виду (часто — со старым GUI-xdc). После любого рестарта перепроверяйте конфиг констрейнтов до сборки.</p>
+          </div></div>
+          <div class="gotcha"><div class="gn">6</div><div>
+            <h4>LC_ALL=C обязателен на ru-локали</h4>
+            <p>Иначе <code>clk_wiz</code> ломается на запятой-разделителе. Переменная <code>VIVADO_MCP_LC_ALL=C</code> — не убирать.</p>
+          </div></div>
+          <div class="gotcha"><div class="gn">7</div><div>
+            <h4>Одна плата — один хозяин JTAG</h4>
+            <p>MCP-сессия и GUI Hardware Manager не могут держать target одновременно (ошибка «same host name is already connected»). Освободите одну сторону: <code>close_hw_target; disconnect_hw_server</code>.</p>
+          </div></div>
+        </div>
+      </section>
+
+      <section id="s7">
+        <div class="sec-head"><span class="sec-num">07</span><h2>Быстрая диагностика</h2></div>
+        <div class="tablewrap">
+          <table>
+            <thead><tr><th>Симптом</th><th>Причина / что делать</th></tr></thead>
+            <tbody>
+              <tr><td>ILA виден, но 0 сэмплов всегда</td><td>нет блока dbg_hub в xdc (шаг 2) или голый бит (сброс) — проверить <code>-trigger_now</code></td></tr>
+              <tr><td><code>.ltx</code> на 10 probe вместо 34</td><td>два debug-xdc / <code>axi_*</code> без mark_debug оптимизировались — гигиена (шаг 3) + чистый ре-синтез</td></tr>
+              <tr><td>Вечно <code>WAITING FOR TRIGGER</code></td><td>липкие условия на других щупах (грабли №1)</td></tr>
+              <tr><td><code>Invalid float value '100,000'</code></td><td>локаль — <code>VIVADO_MCP_LC_ALL=C</code></td></tr>
+              <tr><td>Шаг «молча не сработал»</td><td>фоновая команда ещё идёт — <code>session_status.is_running</code> + mtime (грабли №4)</td></tr>
+              <tr><td>GUI не подключается к плате</td><td>JTAG держит MCP — <code>disconnect_hw_server</code> (грабли №7)</td></tr>
+              <tr><td>После сборки старая конфигурация</td><td>сессия падала, проект откатился — перепроверить констрейнты (грабли №5)</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="s8">
+        <div class="sec-head"><span class="sec-num">08</span><h2>Пример завершённого результата</h2></div>
+        <p>Захват исполнения теста Dhrystone из TCM с 34-probe ILA: <code>ila_captures/tcm_exec_final.ila</code> (+ разбор в <code>tcm_exec_final_REPORT.md</code>).</p>
+        <div class="note">
+          <span class="tag">Что показывает</span>
+          Старт по <code>g f0000200</code>, развёрнутый пролог записи, плотный цикл инициализации и обратный <code>bne</code>, <strong>предсказанный взятым 777/777 без пузыря</strong> — наглядная работа статического BTFN-предсказателя на реальном коде.
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <footer>
+    <span>vivado_mcp · форк SCR1 branch-predictor</span>
+    <span>Отдавать вместе с README.md · docs/SCR1_USAGE.md</span>
+  </footer>
+</div>
+
+<script>
+(function(){
+  // theme toggle
+  var btn=document.getElementById('themebtn');
+  var root=document.documentElement;
+  btn.addEventListener('click',function(){
+    var cur=root.getAttribute('data-theme');
+    if(!cur){ cur=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'; }
+    root.setAttribute('data-theme', cur==='dark'?'light':'dark');
+  });
+  // scrollspy
+  var links=Array.prototype.slice.call(document.querySelectorAll('nav.toc a'));
+  var map={};
+  links.forEach(function(a){ map[a.getAttribute('href').slice(1)]=a; });
+  var obs=new IntersectionObserver(function(entries){
+    entries.forEach(function(e){
+      if(e.isIntersecting){
+        links.forEach(function(l){l.classList.remove('active');});
+        var a=map[e.target.id]; if(a) a.classList.add('active');
+      }
+    });
+  },{rootMargin:'-20% 0px -70% 0px', threshold:0});
+  document.querySelectorAll('main section').forEach(function(s){obs.observe(s);});
+})();
+</script>
